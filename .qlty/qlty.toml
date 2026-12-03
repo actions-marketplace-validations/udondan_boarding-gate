@@ -1,0 +1,73 @@
+# For a guide to configuration, visit https://qlty.sh/d/config
+# Or for a full reference, visit https://qlty.sh/d/qlty-toml
+config_version = "0"
+
+exclude_patterns = [
+  "*_min.*",
+  "*-min.*",
+  "*.min.*",
+  "**/.yarn/**",
+  "**/*.d.ts",
+  "**/assets/**",
+  "**/bower_components/**",
+  "**/build/**",
+  "**/cache/**",
+  "**/config/**",
+  "**/db/**",
+  "**/deps/**",
+  "**/dist/**",
+  "**/extern/**",
+  "**/external/**",
+  "**/generated/**",
+  "**/Godeps/**",
+  "**/gradlew/**",
+  "**/mvnw/**",
+  "**/node_modules/**",
+  "**/protos/**",
+  "**/seed/**",
+  "**/target/**",
+  "**/templates/**",
+  "**/testdata/**",
+  "**/vendor/**",
+  "**/.claude/**",
+  # The bundler lock file and its installed gems (see .gitignore).
+  "Gemfile.lock",
+  ".bundle/**",
+  "vendor/bundle/**",
+  # SimpleCov output (see .gitignore).
+  "coverage/**",
+  # End-to-end run artifacts (see .gitignore).
+  "test/e2e/results/**",
+]
+
+test_patterns = [
+  "**/test/**",
+  "**/tests/**",
+  "**/spec/**",
+  "**/*.test.*",
+  "**/*.spec.*",
+  "**/*_test.*",
+  "**/*_spec.*",
+  "**/test_*.*",
+  "**/spec_*.*",
+]
+
+[smells]
+mode = "block"
+
+[[source]]
+name = "default"
+default = true
+
+[[plugin]]
+name = "shellcheck"
+
+# qlty runs shellcheck per file, so it can't follow `source` the way the
+# dedicated `shellcheck -x` CI job does (that job passes every file at once).
+# For the test scripts, which source siblings, that only yields SC1091 noise
+# and the unused/misspelled-variable findings that follow from not seeing the
+# sourced file. The -x job keeps linting them in full; skip qlty's shellcheck
+# there. wait.sh and standalone scripts stay in qlty's shellcheck.
+[[exclude]]
+plugins = ["shellcheck"]
+file_patterns = ["test/**"]
