@@ -35,6 +35,13 @@ holder_succeeded() {
   [ "$(count_calls '^sleep')" -eq 0 ]
 }
 
+@test "the lock commit has the empty tree, not the tree of the run" {
+  run_wait
+  assert_status 0
+  [ "$(count_calls '^POST git/commits .* tree=4b825dc642cb6eb9a060e54bf8d69288fbee4904$')" -eq 1 ]
+  [ "$(count_calls '^GET git/commits/merge1$')" -eq 0 ]
+}
+
 @test "waits while the holder runs, then takes the next lock and removes the old one" {
   holder_running
   at_tick 2 'complete_run 200 failure'
@@ -170,10 +177,22 @@ holder_succeeded() {
 
 @test "fails when the lock ref can't be created" {
   fail_api 403 '^POST git/refs$'
+  fail_message "Resource not accessible by integration"
   run_wait
   assert_status 1
   assert_output_contains "The token needs contents: write permission."
   assert_last_commit_status "failure|Waiting for the turn failed, see the log."
+}
+
+@test "retries when creating the lock ref fails temporarily" {
+  fail_api 502 '^POST git/refs$'
+  fail_message "unexpected end of JSON input"
+  at_tick 1 'rm "$FAKE_STATE/fail"'
+  run_wait
+  assert_status 0
+  assert_output_contains "Creating lock ref refs/boarding-gate/$FAKE_WORKFLOW/1 failed: gh: unexpected end of JSON input (HTTP 502)"
+  refute_output_contains "::error::"
+  assert_holds 1
 }
 
 # --- Queue order ---
@@ -889,6 +908,32 @@ push_run() {
   assert_last_commit_status "error|Branch was behind main and was rebased. The new commit starts a new run."
 }
 
+@test "update-token cancels the run of a pull request that was closed while it waited" {
+  export INPUT_REQUIRE_UP_TO_DATE=true UPDATE_TOKEN=update
+  set_behind head1 3
+  set_pr 1 '.state = "closed"'
+  fail_api 422 '^PR update-branch$'
+  fail_message "GraphQL: Could not resolve head ref 'branch1'."
+  stop_at_tick 1
+  run_wait
+  assert_status 99
+  assert_output_contains "::notice::Pull request #1 was closed, nothing left to test."
+  [ "$(count_calls '^CANCEL 100 token=update$')" -eq 1 ]
+  refute_output_contains "::error::"
+}
+
+@test "fails when the run of a closed pull request can't be cancelled" {
+  export INPUT_REQUIRE_UP_TO_DATE=true UPDATE_TOKEN=update
+  set_behind head1 3
+  set_pr 1 '.state = "closed"'
+  fail_api 422 '^PR update-branch$'
+  fail_api 403 '^POST actions/runs/100/cancel$'
+  run_wait
+  assert_status 1
+  assert_output_contains "::error::Cancelling this run failed, failing instead."
+  assert_last_commit_status "failure|Pull request #1 was closed, nothing left to test."
+}
+
 @test "update-token doesn't touch branches of forks" {
   on_behalf_of_fork_run
   export INPUT_REQUIRE_UP_TO_DATE=true UPDATE_TOKEN=update
@@ -1365,4 +1410,43 @@ on_behalf_of_fork_run() {
   run_wait
   assert_status 1
   assert_output_contains "::error::Listing pull requests failed."
+}
+
+@test "names the missing Workflows permission when rebasing the branch fails on a workflow change" {
+  export INPUT_REQUIRE_UP_TO_DATE=true UPDATE_TOKEN=update
+  set_behind head1 3
+  fail_api 422 '^PR update-branch$'
+  fail_message "refusing to allow a Personal Access Token to create or update workflow \`.github/workflows/test.yml\` without \`workflow\` scope"
+  run_wait
+  assert_status 1
+  assert_output_contains "rebasing it failed"
+  assert_output_contains "update-token needs the Workflows permission (read and write)"
+}
+
+@test "update-pending-branches names the missing Workflows permission when a rebase fails on a workflow change" {
+  export INPUT_LABEL_WEIGHTS="prio=5" INPUT_UPDATE_PENDING=true UPDATE_TOKEN=update
+  add_pr 3 prio true
+  add_run 300 3 00:05 completed failure
+  set_behind head3 2
+  fail_api 422 '^PR update-branch$'
+  fail_message "refusing to allow a GitHub App to create or update workflow \`.github/workflows/test.yml\` without \`workflows\` permission"
+  run_wait
+  assert_status 0
+  assert_output_contains "::warning::Pull request #3 is 2 commit(s) behind main and rebasing it failed:"
+  assert_output_contains "update-token needs the Workflows permission (read and write)"
+  assert_holds 1
+}
+
+@test "update-behind-branches names the missing Workflows permission when a rebase fails on a workflow change" {
+  push_run
+  add_pr 3
+  add_run 300 3 00:05 completed success
+  set_behind head3 2
+  fail_api 422 '^PR update-branch$'
+  fail_message "refusing to allow a Personal Access Token to create or update workflow \`.github/workflows/test.yml\` without \`workflow\` scope"
+  run_wait
+  assert_status 0
+  assert_output_contains "::warning::Pull request #3 is 2 commit(s) behind main and rebasing it failed:"
+  assert_output_contains "update-token needs the Workflows permission (read and write)"
+  assert_holds 1
 }

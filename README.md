@@ -1,15 +1,16 @@
 # boarding-gate
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/banner-dark.webp">
-  <img alt="boarding-gate: Everyone waits. The gate decides who's next." src=".github/banner-light.webp">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/udondan/boarding-gate/main/.github/banner-dark.webp">
+  <img alt="boarding-gate: Everyone waits. The gate decides who's next." src="https://raw.githubusercontent.com/udondan/boarding-gate/main/.github/banner-light.webp">
 </picture>
 
 [![Release](https://img.shields.io/github/v/release/udondan/boarding-gate)](https://github.com/udondan/boarding-gate/releases/latest)
 [![Marketplace](https://img.shields.io/badge/marketplace-boarding--gate-blue?logo=github)](https://github.com/marketplace/actions/boarding-gate)
 [![Test](https://github.com/udondan/boarding-gate/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/udondan/boarding-gate/actions/workflows/test.yml?query=branch%3Amain)
 [![Coverage](https://codecov.io/gh/udondan/boarding-gate/graph/badge.svg)](https://codecov.io/gh/udondan/boarding-gate)
-[![License](https://img.shields.io/github/license/udondan/boarding-gate)](LICENSE)
+[![Maintainability](https://qlty.sh/gh/udondan/projects/boarding-gate/maintainability.svg)](https://qlty.sh/gh/udondan/projects/boarding-gate)
+[![License](https://img.shields.io/github/license/udondan/boarding-gate)](https://github.com/udondan/boarding-gate/blob/main/LICENSE)
 
 GitHub Action that queues the runs of a workflow so only one run at a time uses shared resources (test stacks, environments), without cancelling pending runs the way a `concurrency` group does by default. Runs are ordered by the labels of their pull requests, so for example your own pull requests are tested before dependency updates, and release pull requests last. See [Alternatives](#alternatives) for when merge queue fits better.
 
@@ -216,7 +217,7 @@ The run holding the turn is never interrupted: a higher weight only affects whic
 
 With branch protection requiring branches to be up to date, testing a branch that is behind its base branch is wasted time: it has to be updated and tested again. With `require-up-to-date: true`, the action fails as soon as the branch is behind, while waiting and right before taking the turn. An outdated run stops right away and makes room for the run of the updated branch.
 
-Not every branch gets updated after a merge. release-please, for example, leaves its pull request alone when the merged commit doesn't change the changelog, so its runs would fail forever. With `update-token`, the action rebases a branch that is behind onto the base branch, and the new commit starts a new run. Pushes made with `github.token` don't start workflow runs, so `update-token` has to be a personal access token or a GitHub App token with `contents: write` and `pull-requests: write`. Branches of forks are never updated.
+Not every branch gets updated after a merge. release-please, for example, leaves its pull request alone when the merged commit doesn't change the changelog, so its runs would fail forever. With `update-token`, the action rebases a branch that is behind onto the base branch, and the new commit starts a new run. Pushes made with `github.token` don't start workflow runs, so `update-token` has to be a personal access token or a GitHub App token, with the permissions listed in [Permissions of update-token](#permissions-of-update-token). Branches of forks are never updated.
 
 After the rebase, the run cancels itself instead of failing, so GitHub doesn't send a "Run failed" notification for it. Cancelling needs `actions: write` on `update-token`. Without it, the `concurrency` group of the wait job (see [Workflow setup](#workflow-setup)) cancels the run once the run of the new commit starts. If neither cancels it within 5 minutes, it fails.
 
@@ -251,6 +252,22 @@ A pull request without auto-merge, for example one you merge by hand, whose run 
           update-token: ${{ secrets.UPDATE_TOKEN }}
 ```
 
+### Permissions of update-token
+
+A fine-grained personal access token for `update-token` needs these repository permissions:
+
+| Permission    | Access                    | Needed for                                                                         |
+| ------------- | ------------------------- | ---------------------------------------------------------------------------------- |
+| Contents      | Read and write            | Pushing the rebased branch.                                                        |
+| Pull requests | Read and write            | Updating the branch of a pull request.                                             |
+| Workflows     | Read and write            | Rebasing onto a base branch that changed files in `.github/workflows`.             |
+| Metadata      | Read-only                 | Required by GitHub for every token.                                                |
+| Actions       | Read and write (optional) | Cancelling the run after the rebase (see [Outdated branches](#outdated-branches)). |
+
+Without Workflows, GitHub refuses the rebase as soon as the base branch changed a workflow file since the branch was created, and the action names the missing permission in its error or warning. Limit the token to the repository it is used in. A GitHub App token needs the same permissions, a classic personal access token the scopes `repo` and `workflow`.
+
+<img alt="Repository permissions of a fine-grained personal access token for update-token: Contents read and write, Metadata read-only, Pull requests read and write, Workflows read and write" src="https://raw.githubusercontent.com/udondan/boarding-gate/main/.github/update-token-permissions.webp" width="785">
+
 ## Queue status
 
 The log shows the queue, but GitHub doesn't show the log of a composite action live, only after the step completed. With `status-context`, the action sets a commit status with that context on the head commit, visible live in the pull request's checks. It links to the run.
@@ -260,8 +277,8 @@ The log shows the queue, but GitHub doesn't show the log of a composite action l
 - failure when waiting failed, e.g. on timeout or an outdated branch, and error when the run was cancelled
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/statuses-dark.webp">
-  <img alt="Examples of the boarding-gate commit status: took the turn, waiting in line behind a running pull request, waiting for a pull request to be merged, letting a pull request with a higher weight go first, the turn is free, branch behind, outdated commit" src=".github/statuses-light.webp" width="862">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/udondan/boarding-gate/main/.github/statuses-dark.webp">
+  <img alt="Examples of the boarding-gate commit status: took the turn, waiting in line behind a running pull request, waiting for a pull request to be merged, letting a pull request with a higher weight go first, the turn is free, branch behind, outdated commit" src="https://raw.githubusercontent.com/udondan/boarding-gate/main/.github/statuses-light.webp" width="862">
 </picture>
 
 The token needs `statuses: write`. Without it, the action logs a warning and waits without the status. A server error is tried again once, and else with the next update of the status. A run killed before it can clean up leaves the status pending.
@@ -367,4 +384,8 @@ They only get [Dependabot secrets](https://docs.github.com/en/code-security/depe
 
 ## Testing
 
-The [bats tests](test/) run the action against a fake GitHub API. The [end-to-end tests](test/e2e/README.md) run it for real in a test repository: bursts of parallel pull requests, priorities and relabelling, Renovate pull requests with auto-merge and rebases, yielding to pending pull requests, pushes to main, failed, cancelled, timed out and re-run runs, and the commit statuses. They check that only one run at a time uses the resource, in the right order, and that the turn is released when it should be.
+The [bats tests](https://github.com/udondan/boarding-gate/tree/main/test) run the action against a fake GitHub API. The [end-to-end tests](https://github.com/udondan/boarding-gate/blob/main/test/e2e/README.md) run it for real in a test repository: bursts of parallel pull requests, priorities and relabelling, Renovate pull requests with auto-merge and rebases, yielding to pending pull requests, pushes to main, failed, cancelled, timed out and re-run runs, and the commit statuses. They check that only one run at a time uses the resource, in the right order, and that the turn is released when it should be.
+
+## Security and contributing
+
+Report vulnerabilities as described in [SECURITY.md](https://github.com/udondan/boarding-gate/blob/main/SECURITY.md). [CONTRIBUTING.md](https://github.com/udondan/boarding-gate/blob/main/CONTRIBUTING.md) describes the tests, the end-to-end tests and the rules for changes and commits.

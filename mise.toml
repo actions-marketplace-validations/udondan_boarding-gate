@@ -2,8 +2,36 @@
 # Tools of test.yml. Each job installs only the ones it runs.
 actionlint = "1.7.12"
 bats = "1.14.0"
+# qlty lints wait.sh and reports code smells, locally via the pre-commit hook
+# and in CI. CI installs it with qltysh/qlty-action.
+"github:qltysh/qlty" = "0.678.0"
 # For bashcov, which measures test coverage of wait.sh (see Gemfile).
 ruby = "4.0.10"
 # The runner's own shellcheck is older and reports differently. actionlint runs it over every `run:` block.
-shellcheck = "0.11.0"
+shellcheck = "0.12.0"
 zizmor = "1.33.1"
+
+[tasks.hooks]
+description = "Install the git hooks from .githooks as symlinks"
+# The hooks directory is shared by all worktrees; the links point to the main
+# checkout's copies of the scripts.
+run = """
+hooks="$(git rev-parse --path-format=absolute --git-common-dir)/hooks"
+mkdir -p "$hooks"
+for hook in .githooks/*; do
+  name="$(basename "$hook")"
+  ln -sf "../../.githooks/$name" "$hooks/$name"
+  echo "installed $hooks/$name"
+  # The relative link assumes the git directory is <checkout>/.git, which a
+  # separate git directory (git init --separate-git-dir) breaks.
+  if [ ! -x "$hooks/$name" ]; then
+    echo "warning: $hooks/$name does not resolve to an executable file; the hook will not run (a separate git directory, or the main checkout lacks .githooks/$name)" >&2
+  fi
+done
+# Git ignores the hooks directory when core.hooksPath is set. The hooks then
+# only run if the hooks in that path call the ones installed here.
+path="$(git config --get core.hooksPath || true)"
+if [ -n "$path" ]; then
+  echo "note: core.hooksPath is set to $path; the installed hooks run only if the hooks there call $hooks/<name>" >&2
+fi
+"""
