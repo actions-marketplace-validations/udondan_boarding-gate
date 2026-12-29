@@ -21,7 +21,7 @@ jobs:
   boarding-gate:
     name: Queue
     permissions:
-      actions: read
+      actions: write # the run cancels itself after a rebase or when its pull request was closed
       contents: write # lock refs under refs/boarding-gate/
       pull-requests: read # labels for label-weights
       statuses: write # queue position as commit status
@@ -86,7 +86,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
         with:
           install_args: shellcheck
 
@@ -110,7 +110,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
         with:
           install_args: bats ruby
 
@@ -122,7 +122,7 @@ jobs:
       - name: Test wait.sh
         run: bundle exec bashcov -- test/coverage.sh
 
-      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+      - uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           files: coverage/coverage.xml
           disable_search: true
@@ -148,7 +148,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
         with:
           install_args: actionlint shellcheck zizmor
 

@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.16.4](https://github.com/udondan/boarding-gate/compare/v1.16.3...v1.16.4) (2026-12-19)
+
+
+### Bug Fixes
+
+* cancel the run with the token of the job instead of update-token ([#147](https://github.com/udondan/boarding-gate/issues/147)) ([13d7f92](https://github.com/udondan/boarding-gate/commit/13d7f92d48f31c193b9eebfd9b31cfed5048382f))
+
+## [1.16.3](https://github.com/udondan/boarding-gate/compare/v1.16.2...v1.16.3) (2026-12-13)
+
+
+### Bug Fixes
+
+* create lock commits with the empty tree so re-runs of older runs can take the turn ([#132](https://github.com/udondan/boarding-gate/issues/132)) ([7563921](https://github.com/udondan/boarding-gate/commit/7563921ab50b2b63ea64b04373b5f03f72f6c8ca))
+
 ## [1.16.2](https://github.com/udondan/boarding-gate/compare/v1.16.1...v1.16.2) (2026-12-08)
 
 

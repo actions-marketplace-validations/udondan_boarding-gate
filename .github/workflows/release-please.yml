@@ -25,7 +25,7 @@ jobs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
-      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         id: release
         with:
           token: ${{ secrets.OVERRIDE_TOKEN }}
@@ -54,7 +54,7 @@ jobs:
     timeout-minutes: 5
     permissions: {}
     steps:
-      - uses: udondan/release-please-dedupe-changelog@413f01c39f381dd55279e2abd401d41583fff2b8 # v1.0.0
+      - uses: udondan/release-please-dedupe-changelog@v1
         with:
           mode: changelog
           token: ${{ secrets.OVERRIDE_TOKEN }}
@@ -66,7 +66,7 @@ jobs:
     timeout-minutes: 5
     permissions: {}
     steps:
-      - uses: udondan/release-please-dedupe-changelog@413f01c39f381dd55279e2abd401d41583fff2b8 # v1.0.0
+      - uses: udondan/release-please-dedupe-changelog@v1
         with:
           mode: release
           tag: ${{ needs.release-please.outputs.tag_name }}
